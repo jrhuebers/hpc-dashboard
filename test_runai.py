@@ -215,7 +215,9 @@ class NormalizeTests(unittest.TestCase):
         job = r.normalize(fixtures(), 'c', NS, 'test')[0]
         lines = [line.plain for line in ui.render([job], OWNER, width=120).renderables]
         self.assertEqual(lines[0], 'MY JOBS · ' + OWNER + ' · 1 jobs')
-        self.assertEqual(lines[1], 'PROJECT · test · 1 jobs')
+        self.assertEqual(lines[1], '')
+        self.assertEqual(lines[2], 'PROJECT · test · 1 jobs')
+        self.assertEqual(lines[3], '')
         empty = '\n'.join(line.plain for line in ui.render([], OWNER).renderables)
         self.assertIn('No active jobs.', empty)
         self.assertNotIn('PROJECT', empty)

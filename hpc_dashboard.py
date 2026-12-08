@@ -351,23 +351,24 @@ def render(jobs, user, compact=False, width=80, usage=None):
         groups = defaultdict(list)
         for job in jobs:
             groups[job.partition or job.namespace or 'Unknown project' if by_project else ''].append(job)
-        for index, (project, group) in enumerate(sorted(groups.items())):
+        for project, group in sorted(groups.items()):
             if by_project:
-                if index:
-                    lines.append(Text(''))
+                lines.append(Text(''))
                 lines.append(Text(f'{indent}PROJECT · {project} · {len(group)} jobs',
                                   style='bold #ffffff on #000000'))
             for job in sort(group):
+                lines.append(Text(''))
                 lines.extend(job_lines(job, indent=indent + ('  ' if by_project else ''),
                                        compact=compact, width=width,
                                        usage=(usage or {}).get(job.id) if own_jobs else None))
     lines = [Text(f'MY JOBS · {user} · {len(own)} jobs', style='bold #ffffff on #000000')]
     append_jobs(lines, own, own_jobs=True)
     if not own:
-        lines.append(Text('  No active jobs.', style=GREY))
+        lines.extend([Text(''), Text('  No active jobs.', style=GREY)])
     if others:
         lines.extend([Text(''), Text(f'OTHER USERS · {sum(map(len, others.values()))} jobs', style='bold #ffffff on #000000')])
         for name, group in sorted(others.items()):
+            lines.append(Text(''))
             lines.append(Text(name, style='bold #ffffff on #000000'))
             append_jobs(lines, group, indent='  ')
     return Group(*wrap_lines(lines, width))
