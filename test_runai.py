@@ -1,6 +1,7 @@
 """Offline Run:AI fixtures: never contact a cluster or execute inside Pods."""
 import ast
 from copy import deepcopy
+from dataclasses import replace
 import io
 import math
 import subprocess
@@ -190,6 +191,34 @@ class NormalizeTests(unittest.TestCase):
         data = fixtures()
         data[0]['owners'] = [dict(uid='j1')]
         self.assertTrue(r.normalize(data, 'c', NS, 'test'))
+
+    def test_render_groups_projects_within_users(self):
+        base = r.normalize(fixtures(), 'c', NS, 'alpha')[0]
+        jobs = [replace(base, id='beta-own', partition='beta'),
+                replace(base, id='alpha-other', user='other@example.org'),
+                replace(base, id='alpha-own'),
+                replace(base, id='beta-other', partition='beta', user='other@example.org')]
+        lines = [line.plain for line in ui.render(jobs, OWNER, width=120).renderables]
+        self.assertEqual(lines[0], 'MY JOBS · ' + OWNER + ' · 2 jobs')
+        boundary = lines.index('OTHER USERS · 2 jobs')
+        for section, suffix, indent in ((lines[:boundary], 'own', ''),
+                                        (lines[boundary:], 'other', '  ')):
+            alpha = section.index(indent + 'PROJECT · alpha · 1 jobs')
+            beta = section.index(indent + 'PROJECT · beta · 1 jobs')
+            self.assertLess(alpha, beta)
+            text = '\n'.join(section)
+            self.assertIn('alpha-' + suffix, text)
+            self.assertIn('beta-' + suffix, text)
+            self.assertNotIn('-' + ('other' if suffix == 'own' else 'own'), text)
+
+    def test_render_single_project_and_empty_queue(self):
+        job = r.normalize(fixtures(), 'c', NS, 'test')[0]
+        lines = [line.plain for line in ui.render([job], OWNER, width=120).renderables]
+        self.assertEqual(lines[0], 'MY JOBS · ' + OWNER + ' · 1 jobs')
+        self.assertEqual(lines[1], 'PROJECT · test · 1 jobs')
+        empty = '\n'.join(line.plain for line in ui.render([], OWNER).renderables)
+        self.assertIn('No active jobs.', empty)
+        self.assertNotIn('PROJECT', empty)
 
     def test_render_sanitizes_metadata_and_has_no_slurm_steps(self):
         data = fixtures()
