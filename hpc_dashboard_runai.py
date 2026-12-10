@@ -415,7 +415,11 @@ class RunaiQueue:
         if result.returncode:
             # kubectl errors may quote request details; do not print arbitrary stderr.
             error = result.stderr.lower()
-            reason = 'permission denied' if 'forbidden' in error else 'authentication required' if any(s in error for s in ('unauthorized', 'logged in', 'credentials')) else 'resource unavailable' if any(s in error for s in ('not found', 'resource type')) else 'invalid output projection' if 'template' in error else 'request failed'
+            if any(s in error for s in ('unauthorized', 'must be logged in', 'invalid_grant',
+                                        'invalid refresh token', 'token is expired', 'token has expired',
+                                        'session not active', 'session expired')):
+                raise RuntimeError('Authentication required: run `runai login` to reauthenticate')
+            reason = 'permission denied' if 'forbidden' in error else 'authentication required' if any(s in error for s in ('logged in', 'credentials')) else 'resource unavailable' if any(s in error for s in ('not found', 'resource type')) else 'invalid output projection' if 'template' in error else 'request failed'
             operation = next((a for a in args[1:] if a in ('get', 'auth', 'api-resources', 'list', 'config')), 'query')
             raise RuntimeError(f'{args[0]} {operation}: {reason}')
         return result.stdout

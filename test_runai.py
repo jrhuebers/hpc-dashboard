@@ -362,6 +362,23 @@ class QueueTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'not installed'):
             q.kubectl(['get', 'pods'])
 
+    @patch('hpc_dashboard_runai.subprocess.run')
+    def test_authentication_errors_request_reauth_without_exposing_stderr(self, run):
+        q = self.queue()
+        for reason in ('invalid_grant', 'Unauthorized', 'You must be logged in to the server',
+                       'invalid refresh token', 'Token is expired', 'session not active'):
+            with self.subTest(reason=reason):
+                run.return_value = subprocess.CompletedProcess([], 1, '', reason + ': sensitive-secret')
+                with self.assertRaisesRegex(RuntimeError, 'run `runai login`') as error:
+                    q.kubectl(['get', 'pods', '-n', NS])
+                self.assertNotIn('sensitive-secret', str(error.exception))
+        for reason in ('Forbidden', 'connection refused', 'context deadline exceeded'):
+            with self.subTest(reason=reason):
+                run.return_value = subprocess.CompletedProcess([], 1, '', reason)
+                with self.assertRaises(RuntimeError) as error:
+                    q.kubectl(['get', 'pods', '-n', NS])
+                self.assertNotIn('runai login', str(error.exception))
+
     def test_projection_parser_never_eval_and_malformed_response(self):
         q = self.queue()
         q.kubectl = Mock(return_value='[{"name":"line\\x1b\\v\\a", "uid":"u",},]')

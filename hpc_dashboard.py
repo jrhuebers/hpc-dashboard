@@ -711,6 +711,8 @@ def main():
                         if last_good is not None:
                             status.append(f'last display {now - last_good:.0f}s ago')
                         label = 'Refresh failed' if error else status.pop(0)
+                        if error and 'run `runai login`' in error:
+                            label = 'Reauthenticate: runai login'
                         if error:
                             status.append(' '.join(error.splitlines()))
                         line_range = view.renderables[-1].plain.split(' · ', 1)[0]

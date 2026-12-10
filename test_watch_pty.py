@@ -25,6 +25,10 @@ class FakeQueue:
     def fetch(self, user):
         self.calls += 1
         os.write(status, ('FETCH %d\n' % self.calls).encode())
+        if stall_at == -2 and self.calls > 1:
+            # Model a long stale-snapshot warning preceding an auth failure.
+            raise RuntimeError('namespace: retaining previous snapshot after query failure; '
+                               'Authentication required: run `runai login` to reauthenticate')
         if stall_at < 0 and self.calls > 1:
             raise RuntimeError('offline scheduler failure\nsecond detail')
         if stall_at > 0 and self.calls >= stall_at:
@@ -120,6 +124,13 @@ class WatchPTYTests(unittest.TestCase):
         fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack('HHHH', 12, 200, 0, 0))
         self.until(lambda: b'Refresh failed' in self.output)
         self.until(lambda: b'offline scheduler failure second detail' in self.output)
+        self.assertNotIn(b'fixture-39', self.output)
+        self.quit()
+
+    def test_reauth_instruction_precedes_truncated_snapshot_warning(self):
+        self.launch(stall_at=-2)
+        fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack('HHHH', 12, 40, 0, 0))
+        self.until(lambda: b'Reauthenticate: runai login' in self.output)
         self.assertNotIn(b'fixture-39', self.output)
         self.quit()
 
